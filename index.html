@@ -227,14 +227,25 @@
 
   <footer class="footer technical-pattern">
     <div class="footer-main"><a class="brand footer-brand" href="#inicio"><img class="school-logo footer-logo" src="logo-colegio.webp" alt="Escudo de la Unidad Educativa Fiscal Réplica Vicente Rocafuerte"><span><strong>Encuéntralo<span>.</span></strong><small>UNIDAD EDUCATIVA FISCAL RÉPLICA VICENTE ROCAFUERTE</small><small class="brand-area">ÁREA TÉCNICA · INFORMÁTICA</small></span></a><p>La tecnología también nos ayuda<br>a encontrar lo que importa.</p></div>
-    <div class="footer-bottom"><span>Unidad Educativa Fiscal Réplica Vicente Rocafuerte</span><span>1ro · 2do · 3ro Técnico</span><span>© 2026 · Proyecto estudiantil</span></div>
+    <div class="footer-bottom"><span>Unidad Educativa Fiscal Réplica Vicente Rocafuerte</span><span>1ro · 2do · 3ro Técnico</span><span>© 2026 · Proyecto estudiantil</span><button type="button" id="staffButton" style="background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer">Acceso del responsable</button></div>
   </footer>
 
   <dialog id="detailDialog" class="detail-dialog"><button class="dialog-close" id="dialogClose" aria-label="Cerrar">×</button><div id="detailContent"></div></dialog>
 
+  <dialog id="loginDialog" class="detail-dialog">
+    <button class="dialog-close" id="loginClose" type="button" aria-label="Cerrar">×</button>
+    <h2>Acceso del responsable</h2>
+    <form id="loginForm" class="form-grid">
+      <label class="full">Correo<input name="email" type="email" required autocomplete="username"></label>
+      <label class="full">Contraseña<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="btn btn-primary full" type="submit">Ingresar</button>
+    </form>
+    <p id="loginMessage" role="status"></p>
+  </dialog>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="script.js?v=2"></script>
+<script src="script.js?v=3"></script>
 </body>
 </html>

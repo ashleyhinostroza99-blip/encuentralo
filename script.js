@@ -8,8 +8,12 @@ const SUPABASE_KEY = "sb_publishable_Xw2OWCEj0Wcb5Rc9wg-2fQ_uvA273TT";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
-  SUPABASE_KEY
+  SUPABASE_KEY,
+  // La sesión del responsable se cierra al recargar o cerrar la página
+  { auth: { persistSession: false } }
 );
+
+let isStaff = false; // true cuando el responsable inicia sesión
 
 const THEME_KEY = "encuentralo_theme_v1";
 
@@ -288,6 +292,13 @@ function renderObjects() {
             type="button">
             Ver detalles →
           </button>
+          ${isStaff ? `
+          <button
+            class="btn btn-primary"
+            data-status="${escapeHTML(item.id)}"
+            type="button">
+            ${item.status === "recuperado" ? "Marcar disponible" : "Marcar recuperado"}
+          </button>` : ""}
         </div>
       </div>
     </article>
@@ -351,7 +362,96 @@ grid.addEventListener("click", event => {
   if (detailButton) {
     showDetails(detailButton.dataset.detail);
   }
+
+  const statusButton = event.target.closest("[data-status]");
+
+  if (statusButton) {
+    changeStatus(statusButton);
+  }
 });
+
+// ==========================================
+// ACCESO DEL RESPONSABLE
+// ==========================================
+
+const loginDialog = document.getElementById("loginDialog");
+const loginForm = document.getElementById("loginForm");
+const loginMessage = document.getElementById("loginMessage");
+const staffButton = document.getElementById("staffButton");
+
+function setStaff(value) {
+  isStaff = value;
+  staffButton.textContent = value
+    ? "Cerrar sesión del responsable"
+    : "Acceso del responsable";
+  renderObjects();
+}
+
+staffButton.addEventListener("click", async () => {
+  if (isStaff) {
+    await supabaseClient.auth.signOut();
+    setStaff(false);
+    return;
+  }
+
+  loginMessage.textContent = "";
+  loginDialog.showModal();
+});
+
+document.getElementById("loginClose").addEventListener("click", () => {
+  loginDialog.close();
+});
+
+loginForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  loginMessage.textContent = "Ingresando...";
+
+  const data = new FormData(loginForm);
+
+  const { error } = await supabaseClient.auth.signInWithPassword({
+    email: String(data.get("email")).trim(),
+    password: String(data.get("password"))
+  });
+
+  if (error) {
+    console.error("Error al ingresar:", error.message);
+    loginMessage.textContent = "No se pudo ingresar. Revisa el correo y la contraseña.";
+    return;
+  }
+
+  loginForm.reset();
+  loginDialog.close();
+  setStaff(true);
+  document.getElementById("buscar").scrollIntoView({ behavior: "smooth" });
+});
+
+async function changeStatus(button) {
+  const item = objects.find(entry => entry.id === button.dataset.status);
+  if (!item) return;
+
+  const newStatus = item.status === "recuperado" ? "disponible" : "recuperado";
+
+  if (!confirm(`¿Marcar "${item.name}" como ${newStatus}?`)) return;
+
+  button.disabled = true;
+
+  const { data, error } = await supabaseClient
+    .from("objetos_perdidos")
+    .update({ estado: newStatus })
+    .eq("id", item.id)
+    .select("id");
+
+  // Si RLS no lo permite, no hay error: simplemente no se cambia ninguna fila
+  if (error || !data || data.length === 0) {
+    console.error("Error al cambiar estado:", error ? error.message : "sin permiso");
+    alert("No se pudo cambiar el estado. Revisa los permisos en Supabase.");
+    button.disabled = false;
+    return;
+  }
+
+  item.status = newStatus;
+  renderObjects();
+}
 
 // ==========================================
 // EVENTOS DE FILTROS
