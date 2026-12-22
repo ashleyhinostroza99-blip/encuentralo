@@ -73,9 +73,10 @@ async function loadObjects() {
 
   if (error) {
     console.error("Error al cargar objetos:", error.message);
-    grid.innerHTML = "";
-    feedback.textContent =
-      "No se pudieron cargar los objetos. Intenta nuevamente.";
+    // El aviso se muestra donde van las tarjetas, para que sea visible
+    grid.innerHTML =
+      "<p>No se pudieron cargar los objetos. Revisa tu conexión y recarga la página.</p>";
+    resultsCount.textContent = "Sin conexión con la base de datos";
     return;
   }
 
@@ -266,7 +267,7 @@ function renderObjects() {
       <div class="object-info">
         <span class="object-category">${escapeHTML(item.category)}</span>
 
-        <span class="status-badge ${item.status}">
+        <span class="status-badge ${escapeHTML(item.status)}">
           ${item.status === "recuperado"
             ? "✓ Recuperado"
             : "● Disponible"}
@@ -318,7 +319,7 @@ function showDetails(id) {
 
     <h2>${escapeHTML(item.name)}</h2>
 
-    <span class="status-badge ${item.status}">
+    <span class="status-badge ${escapeHTML(item.status)}">
       ${item.status === "recuperado"
         ? "✓ Recuperado"
         : "● Disponible"}
