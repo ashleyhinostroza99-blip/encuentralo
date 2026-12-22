@@ -151,7 +151,7 @@
   <input type="date" id="dateTo" aria-label="Fecha final">
 </label>
       </div>
-      <div class="results-bar"><span id="resultsCount">Mostrando objetos de la comunidad técnica</span><span class="live-dot">● REGISTROS LOCALES</span></div>
+      <div class="results-bar"><span id="resultsCount">Mostrando objetos de la comunidad técnica</span><span class="live-dot">● BASE DE DATOS EN LÍNEA</span></div>
       <div class="object-grid" id="objectGrid"></div>
       <div class="empty-state hidden" id="emptyState"><div>⌕</div><h3>No encontramos resultados</h3><p>Prueba con otra palabra o cambia los filtros.</p></div>
     </section>
@@ -172,7 +172,7 @@
           <label>Lugar donde se encontró *<input name="place" required maxlength="80" placeholder="Ej. Laboratorio de Informática"></label>
           <label class="full">Descripción *<textarea name="description" required maxlength="280" rows="3" placeholder="Describe el objeto: color, características o detalles que ayuden a reconocerlo."></textarea></label>
           <label>Fecha en que se encontró *<input name="date" type="date" required></label>
-          <label>Fotografía (opcional)<input name="photo" id="photoInput" type="file" accept="image/*"><small class="field-help">La imagen se guarda en este navegador.</small></label>
+          <label>Fotografía (opcional)<input name="photo" id="photoInput" type="file" accept="image/*"><small class="field-help">La fotografía se prepara para su publicación.</small></label>
         </div>
         <div class="photo-preview hidden" id="photoPreview"></div>
         <div class="privacy-note">ⓘ No incluyas números personales, direcciones ni documentos. La entrega debe coordinarse con un docente o responsable autorizado.</div>
@@ -230,8 +230,10 @@
   </footer>
 
   <dialog id="detailDialog" class="detail-dialog"><button class="dialog-close" id="dialogClose" aria-label="Cerrar">×</button><div id="detailContent"></div></dialog>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="script.js"></script>
 </body>
 </html>

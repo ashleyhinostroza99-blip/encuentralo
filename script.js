@@ -1,42 +1,23 @@
 
-const STORAGE_KEY = "encuentralo_objects_v1";
+// ==========================================
+// CONEXIÓN CON SUPABASE
+// ==========================================
+
+const SUPABASE_URL = "https://ztdoatopztyfqcqehbcz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Xw2OWCEj0Wcb5Rc9wg-2fQ_uvA273TT";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
 const THEME_KEY = "encuentralo_theme_v1";
 
-const starterObjects = [
-  {
-    id: "sample-1",
-    name: "Memoria USB negra",
-    category: "Memorias USB",
-    grade: "2do Técnico",
-    place: "Laboratorio de Informática",
-    date: "2026-12-10",
-    description: "Memoria USB de color negro encontrada cerca de una computadora del laboratorio.",
-    icon: "▣",
-    status: "disponible"
-  },
-  {
-    id: "sample-2",
-    name: "Audífonos blancos",
-    category: "Audífonos",
-    grade: "1ro Técnico",
-    place: "Aula de clases",
-    date: "2026-12-11",
-    description: "Audífonos blancos con cable. Se encontraron al finalizar la jornada.",
-    icon: "♫",
-    status: "disponible"
-  },
-  {
-    id: "sample-3",
-    name: "Calculadora científica",
-    category: "Calculadoras",
-    grade: "3ro Técnico",
-    place: "Pasillo del bloque técnico",
-    date: "2026-12-12",
-    description: "Calculadora científica de color oscuro. Consultar con el docente responsable.",
-    icon: "⌗",
-    status: "recuperado"
-  }
-];
+console.log("Conexión con Supabase configurada");
+
+// ==========================================
+// ELEMENTOS HTML
+// ==========================================
 
 const grid = document.getElementById("objectGrid");
 const searchInput = document.getElementById("searchInput");
@@ -57,26 +38,57 @@ const dialog = document.getElementById("detailDialog");
 let selectedPhoto = "";
 let statusChart = null;
 let categoryChart = null;
+let objects = [];
 
-function loadObjects() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const data = saved ? JSON.parse(saved) : starterObjects;
+// ==========================================
+// CONVERTIR DATOS DE SUPABASE
+// ==========================================
 
-    return data.map(item => ({
-      ...item,
-      status: item.status || "disponible"
-    }));
-  } catch {
-    return starterObjects.map(item => ({ ...item }));
+function convertFromDatabase(row) {
+  return {
+    id: String(row.id),
+    name: row.nombre,
+    category: row.categoria,
+    grade: row.curso,
+    place: row.lugar,
+    description: row.descripcion || "",
+    date: row.fecha,
+    status: row.estado || "disponible",
+    photo: row.foto || "",
+    icon: "⌕"
+  };
+}
+
+// ==========================================
+// CARGAR OBJETOS DESDE SUPABASE
+// ==========================================
+
+async function loadObjects() {
+  grid.innerHTML = "<p>Cargando objetos registrados...</p>";
+
+  const { data, error } = await supabaseClient
+    .from("objetos_perdidos")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error al cargar objetos:", error.message);
+    grid.innerHTML = "";
+    feedback.textContent =
+      "No se pudieron cargar los objetos. Intenta nuevamente.";
+    return;
   }
+
+  objects = (data || []).map(convertFromDatabase);
+
+  renderObjects();
+
+  console.log("Objetos cargados desde Supabase:", objects.length);
 }
 
-let objects = loadObjects();
-
-function saveObjects() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(objects));
-}
+// ==========================================
+// FUNCIONES GENERALES
+// ==========================================
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -102,11 +114,20 @@ function formatDate(date) {
       });
 }
 
+// ==========================================
 // ESTADÍSTICAS
+// ==========================================
+
 function updateStatistics() {
   const total = objects.length;
-  const available = objects.filter(item => item.status === "disponible").length;
-  const recovered = objects.filter(item => item.status === "recuperado").length;
+
+  const available = objects.filter(
+    item => item.status === "disponible"
+  ).length;
+
+  const recovered = objects.filter(
+    item => item.status === "recuperado"
+  ).length;
 
   document.getElementById("totalObjects").textContent = total;
   document.getElementById("availableObjects").textContent = available;
@@ -115,7 +136,10 @@ function updateStatistics() {
   updateCharts(available, recovered);
 }
 
+// ==========================================
 // GRÁFICOS
+// ==========================================
+
 function updateCharts(available, recovered) {
   if (!window.Chart) return;
 
@@ -153,7 +177,8 @@ function updateCharts(available, recovered) {
   const categories = {};
 
   objects.forEach(item => {
-    categories[item.category] = (categories[item.category] || 0) + 1;
+    categories[item.category] =
+      (categories[item.category] || 0) + 1;
   });
 
   const labels = Object.keys(categories);
@@ -196,7 +221,10 @@ function updateCharts(available, recovered) {
   }
 }
 
+// ==========================================
 // BÚSQUEDA Y FILTROS
+// ==========================================
+
 function renderObjects() {
   const term = searchInput.value.trim().toLowerCase();
   const category = categoryFilter.value;
@@ -210,20 +238,13 @@ function renderObjects() {
       `${item.name} ${item.description} ${item.place} ${item.category}`
     ).toLowerCase();
 
-    const matchesTerm = !term || haystack.includes(term);
-    const matchesCategory = !category || item.category === category;
-    const matchesGrade = !grade || item.grade === grade;
-    const matchesStatus = !status || item.status === status;
-    const matchesFrom = !from || item.date >= from;
-    const matchesTo = !to || item.date <= to;
-
     return (
-      matchesTerm &&
-      matchesCategory &&
-      matchesGrade &&
-      matchesStatus &&
-      matchesFrom &&
-      matchesTo
+      (!term || haystack.includes(term)) &&
+      (!category || item.category === category) &&
+      (!grade || item.grade === grade) &&
+      (!status || item.status === status) &&
+      (!from || item.date >= from) &&
+      (!to || item.date <= to)
     );
   });
 
@@ -235,8 +256,8 @@ function renderObjects() {
       <div class="object-photo">
         ${
           item.photo
-            ? `<img src="${item.photo}" alt="${escapeHTML(item.name)}">`
-            : `<div class="object-placeholder">${escapeHTML(item.icon || "⌕")}</div>`
+            ? `<img src="${escapeHTML(item.photo)}" alt="${escapeHTML(item.name)}">`
+            : `<div class="object-placeholder">${escapeHTML(item.icon)}</div>`
         }
 
         <span class="object-course">${escapeHTML(item.grade)}</span>
@@ -246,7 +267,9 @@ function renderObjects() {
         <span class="object-category">${escapeHTML(item.category)}</span>
 
         <span class="status-badge ${item.status}">
-          ${item.status === "recuperado" ? "✓ Recuperado" : "● Disponible"}
+          ${item.status === "recuperado"
+            ? "✓ Recuperado"
+            : "● Disponible"}
         </span>
 
         <h3>${escapeHTML(item.name)}</h3>
@@ -258,22 +281,11 @@ function renderObjects() {
         </div>
 
         <div class="card-actions">
-          <button class="detail-btn" data-detail="${escapeHTML(item.id)}" type="button">
+          <button
+            class="detail-btn"
+            data-detail="${escapeHTML(item.id)}"
+            type="button">
             Ver detalles →
-          </button>
-
-          <button
-            class="status-btn"
-            data-toggle-status="${escapeHTML(item.id)}"
-            type="button">
-            ${item.status === "recuperado" ? "Reactivar" : "Marcar recuperado"}
-          </button>
-
-          <button
-            class="delete-btn"
-            data-delete="${escapeHTML(item.id)}"
-            type="button">
-            Eliminar
           </button>
         </div>
       </div>
@@ -285,7 +297,10 @@ function renderObjects() {
   updateStatistics();
 }
 
-// DETALLES
+// ==========================================
+// DETALLES DEL OBJETO
+// ==========================================
+
 function showDetails(id) {
   const item = objects.find(entry => entry.id === id);
   if (!item) return;
@@ -293,7 +308,7 @@ function showDetails(id) {
   document.getElementById("detailContent").innerHTML = `
     ${
       item.photo
-        ? `<img class="detail-image" src="${item.photo}" alt="${escapeHTML(item.name)}">`
+        ? `<img class="detail-image" src="${escapeHTML(item.photo)}" alt="${escapeHTML(item.name)}">`
         : ""
     }
 
@@ -304,7 +319,9 @@ function showDetails(id) {
     <h2>${escapeHTML(item.name)}</h2>
 
     <span class="status-badge ${item.status}">
-      ${item.status === "recuperado" ? "✓ Recuperado" : "● Disponible"}
+      ${item.status === "recuperado"
+        ? "✓ Recuperado"
+        : "● Disponible"}
     </span>
 
     <p>${escapeHTML(item.description)}</p>
@@ -323,69 +340,22 @@ function showDetails(id) {
   dialog.showModal();
 }
 
-// ACCIONES DE LAS TARJETAS
+// ==========================================
+// EVENTOS DE LAS TARJETAS
+// ==========================================
+
 grid.addEventListener("click", event => {
   const detailButton = event.target.closest("[data-detail]");
-  const statusButton = event.target.closest("[data-toggle-status]");
-  const deleteButton = event.target.closest("[data-delete]");
 
   if (detailButton) {
     showDetails(detailButton.dataset.detail);
-    return;
-  }
-
-  if (statusButton) {
-    const item = objects.find(
-      entry => entry.id === statusButton.dataset.toggleStatus
-    );
-
-    if (!item) return;
-
-    const previousStatus = item.status;
-
-    item.status = previousStatus === "disponible"
-      ? "recuperado"
-      : "disponible";
-
-    try {
-      saveObjects();
-      renderObjects();
-    } catch {
-      item.status = previousStatus;
-      alert("No se pudo guardar el cambio.");
-    }
-
-    return;
-  }
-
-  if (deleteButton) {
-    const index = objects.findIndex(
-      entry => entry.id === deleteButton.dataset.delete
-    );
-
-    if (index === -1) return;
-
-    const item = objects[index];
-
-    const confirmed = confirm(
-      `¿Deseas eliminar definitivamente el registro de "${item.name}"?`
-    );
-
-    if (!confirmed) return;
-
-    const removed = objects.splice(index, 1)[0];
-
-    try {
-      saveObjects();
-      renderObjects();
-    } catch {
-      objects.splice(index, 0, removed);
-      alert("No se pudo eliminar el registro.");
-    }
   }
 });
 
+// ==========================================
 // EVENTOS DE FILTROS
+// ==========================================
+
 [
   searchInput,
   categoryFilter,
@@ -397,7 +367,10 @@ grid.addEventListener("click", event => {
   control.addEventListener("input", renderObjects);
 });
 
+// ==========================================
 // CERRAR DETALLES
+// ==========================================
+
 document.getElementById("dialogClose").addEventListener("click", () => {
   dialog.close();
 });
@@ -406,7 +379,10 @@ dialog.addEventListener("click", event => {
   if (event.target === dialog) dialog.close();
 });
 
+// ==========================================
 // FOTOGRAFÍAS
+// ==========================================
+
 photoInput.addEventListener("change", () => {
   const file = photoInput.files[0];
 
@@ -422,7 +398,8 @@ photoInput.addEventListener("change", () => {
   }
 
   if (file.size > 1.5 * 1024 * 1024) {
-    feedback.textContent = "La fotografía debe pesar menos de 1.5 MB.";
+    feedback.textContent =
+      "La fotografía debe pesar menos de 1.5 MB.";
     photoInput.value = "";
     return;
   }
@@ -443,68 +420,90 @@ photoInput.addEventListener("change", () => {
   reader.readAsDataURL(file);
 });
 
-// REGISTRAR OBJETOS
-form.addEventListener("submit", event => {
+// ==========================================
+// REGISTRAR OBJETOS EN SUPABASE
+// ==========================================
+
+form.addEventListener("submit", async event => {
   event.preventDefault();
 
   const data = new FormData(form);
 
   const item = {
-    id: window.crypto?.randomUUID
-      ? window.crypto.randomUUID()
-      : String(Date.now()),
-
-    name: data.get("name").trim(),
-    category: data.get("category"),
-    grade: data.get("grade"),
-    place: data.get("place").trim(),
-    description: data.get("description").trim(),
-    date: data.get("date"),
-    photo: selectedPhoto,
-    icon: "⌕",
-    status: "disponible"
+    nombre: String(data.get("name") || "").trim(),
+    categoria: data.get("category"),
+    curso: data.get("grade"),
+    lugar: String(data.get("place") || "").trim(),
+    descripcion: String(data.get("description") || "").trim(),
+    fecha: data.get("date"),
+    estado: "disponible",
+    foto: selectedPhoto || null
   };
 
   if (
-    !item.name ||
-    !item.category ||
-    !item.grade ||
-    !item.place ||
-    !item.description ||
-    !item.date
-  ) return;
-
-  objects.unshift(item);
-
-  try {
-    saveObjects();
-  } catch {
-    objects.shift();
-    feedback.textContent =
-      "No se pudo guardar. Prueba con una fotografía más pequeña.";
+    !item.nombre ||
+    !item.categoria ||
+    !item.curso ||
+    !item.lugar ||
+    !item.descripcion ||
+    !item.fecha
+  ) {
+    feedback.textContent = "Completa todos los campos obligatorios.";
     return;
   }
 
-  form.reset();
-  selectedPhoto = "";
-  photoPreview.classList.add("hidden");
+  const submitButton = form.querySelector('[type="submit"]');
 
-  feedback.textContent =
-    "¡Objeto registrado correctamente en este navegador!";
+  if (submitButton) submitButton.disabled = true;
 
-  renderObjects();
+  feedback.textContent = "Guardando objeto en la base de datos...";
 
-  document.getElementById("buscar").scrollIntoView({
-    behavior: "smooth"
-  });
+  try {
+    const { data: savedData, error } = await supabaseClient
+      .from("objetos_perdidos")
+      .insert([item])
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    objects.unshift(convertFromDatabase(savedData));
+
+    form.reset();
+    selectedPhoto = "";
+    photoPreview.classList.add("hidden");
+
+    feedback.textContent =
+      "¡Objeto registrado correctamente en Encuéntralo!";
+
+    renderObjects();
+
+    document.getElementById("buscar").scrollIntoView({
+      behavior: "smooth"
+    });
+
+  } catch (error) {
+    console.error("Error al registrar:", error.message);
+
+    feedback.textContent =
+      "No se pudo registrar el objeto. Revisa la conexión e inténtalo nuevamente.";
+
+  } finally {
+    if (submitButton) submitButton.disabled = false;
+  }
 });
 
+// ==========================================
 // MODO OSCURO Y CLARO
+// ==========================================
+
 const themeToggle = document.getElementById("themeToggle");
 
 function applyTheme(theme) {
   document.body.classList.toggle("dark-mode", theme === "dark");
+
   themeToggle.textContent = theme === "dark" ? "☀️" : "🌙";
+
   themeToggle.setAttribute(
     "aria-label",
     theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"
@@ -514,14 +513,19 @@ function applyTheme(theme) {
 }
 
 const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+
 applyTheme(savedTheme);
 
 themeToggle.addEventListener("click", () => {
   const isDark = document.body.classList.contains("dark-mode");
+
   applyTheme(isDark ? "light" : "dark");
 });
 
+// ==========================================
 // CÓDIGO QR
+// ==========================================
+
 function createQRCode() {
   const qrContainer = document.getElementById("qrCode");
   const qrMessage = document.getElementById("qrMessage");
@@ -529,6 +533,7 @@ function createQRCode() {
   if (!qrContainer || !qrMessage) return;
 
   const currentURL = window.location.href;
+
   const isPublicURL =
     window.location.protocol === "https:" ||
     (
@@ -538,13 +543,13 @@ function createQRCode() {
 
   if (!isPublicURL) {
     qrMessage.textContent =
-      "Publica primero la página en Internet para generar un QR que puedan escanear otros estudiantes.";
+      "Publica primero la página en Internet para generar un QR.";
     return;
   }
 
   if (!window.QRCode) {
     qrMessage.textContent =
-      "No se pudo cargar el generador QR. Revisa tu conexión a Internet.";
+      "No se pudo cargar el generador QR.";
     return;
   }
 
@@ -563,7 +568,10 @@ function createQRCode() {
     "Escanea este código para visitar la página.";
 }
 
+// ==========================================
 // MENÚ RESPONSIVE
+// ==========================================
+
 const menuToggle = document.getElementById("menuToggle");
 const mainNav = document.getElementById("mainNav");
 
@@ -577,6 +585,9 @@ mainNav.querySelectorAll("a").forEach(link => {
   });
 });
 
+// ==========================================
 // INICIAR SISTEMA
-renderObjects();
+// ==========================================
+
 createQRCode();
+loadObjects();
